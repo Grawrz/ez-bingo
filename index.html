@@ -107,6 +107,7 @@
     <div id="card" class="grid grid-cols-5 gap-1.5"></div>
     <div id="result" class="text-center font-bold text-xl min-h-[2rem]"></div>
     <button id="bingo" class="btn w-full num text-4xl py-5" style="background:#ff3d8b">BINGO!</button>
+    <button id="shuffle" class="btn w-full" disabled>🔀 New card</button>
   </div>
 </div>
 
@@ -145,7 +146,7 @@ function startHost() {
   const conns = {};
   let viewing = null, tick = 0;
   const persist = () => save('bingoHost', S);
-  const state = () => ({ t: 'state', game: S.game, mode: S.mode, target: S.target });
+  const state = () => ({ t: 'state', game: S.game, mode: S.mode, target: S.target, started: !!S.started });
   const broadcast = () => Object.values(conns).forEach(c => c.open && c.send(state()));
 
   function check(p) {
@@ -270,12 +271,15 @@ function startHost() {
   $('call').onclick = () => {
     const left = range(1, 75).filter(n => !S.called.includes(n));
     if (left.length) S.called.push(shuffle(left)[0]);
+    S.started = true;
+    broadcast();
     render();
   };
   $('undo').onclick = () => { S.called.pop(); render(); };
   $('restart').onclick = () => {
     if (!confirm('Restart? Called numbers are cleared and everyone gets a new card.')) return;
     S.called = [];
+    S.started = false;
     S.game = uid();
     Object.values(S.players).forEach(p => { p.claim = false; p.marks = Array(25).fill(false); });
     viewing = null;
@@ -314,12 +318,14 @@ function startPlayer(hostId) {
       if (me.game && me.game !== m.game) { newCard(); $('result').textContent = 'New game, new card!'; }
       me.game = m.game;
       $('goal').textContent = 'Playing for: ' + (m.mode === 'race' ? `first to ${m.target} marked numbers` : MODE_NAMES[m.mode]);
+      $('shuffle').disabled = m.started;
       draw();
     }
     if (m.t === 'result') $('result').textContent = m.ok ? '🎉 Valid bingo! You win!' : 'Not a bingo yet. Keep playing.';
   }
 
   function retry() {
+    $('shuffle').disabled = true;
     $('status').textContent = 'Reconnecting…';
     clearTimeout(timer);
     timer = setTimeout(connect, 3000);
@@ -364,6 +370,12 @@ function startPlayer(hostId) {
     if (!b || b.dataset.i === '12') return;
     me.marks[b.dataset.i] = !me.marks[b.dataset.i];
     draw();
+  };
+  $('shuffle').onclick = () => {
+    if (!confirm('Get a new card?')) return;
+    newCard();
+    draw();
+    send('join');
   };
   $('bingo').onclick = () => {
     const sent = send('bingo');
