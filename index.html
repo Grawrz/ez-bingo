@@ -176,7 +176,8 @@ function startHost() {
     const list = Object.entries(S.players);
     $('total').textContent = `(${list.length})`;
     $('players').innerHTML = list.map(([id, p]) =>
-      `<li><button data-id="${esc(id)}" class="w-full text-left rounded-lg p-3 ${p.claim ? 'bg-amber-300 text-indigo-950 font-bold' : 'bg-indigo-950'}">${p.online ? '🟢' : '⚪'} ${esc(p.name)}${p.claim ? ' 📣 BINGO!' : ''}</button></li>`
+      `<li class="flex gap-2"><button data-id="${esc(id)}" class="flex-1 min-w-0 text-left rounded-lg p-3 ${p.claim ? 'bg-amber-300 text-indigo-950 font-bold' : 'bg-indigo-950'}">${p.online ? '🟢' : '⚪'} ${esc(p.name)}${p.claim ? ' 📣 BINGO!' : ''}</button>
+      <button data-remove="${esc(id)}" aria-label="Remove ${esc(p.name)}" class="btn">✕</button></li>`
     ).join('') || '<li class="opacity-70">Show the QR code so players can join.</li>';
     drawVerify();
     persist();
@@ -253,7 +254,19 @@ function startHost() {
   $('qrBtn').onclick = () => { drawQR(); $('qrModal').classList.toggle('hidden'); };
   $('qrClose').onclick = () => $('qrModal').classList.add('hidden');
   $('vclose').onclick = () => { viewing = null; render(); };
-  $('players').onclick = e => { const b = e.target.closest('button'); if (b) { viewing = b.dataset.id; render(); } };
+  $('players').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const id = b.dataset.remove;
+    if (id) {
+      if (!confirm(`Remove ${S.players[id].name}?`)) return;
+      if (conns[id]?.open) conns[id].send({ t: 'removed' });
+      delete conns[id];
+      delete S.players[id];
+      if (viewing === id) viewing = null;
+    } else viewing = b.dataset.id;
+    render();
+  };
   $('call').onclick = () => {
     const left = range(1, 75).filter(n => !S.called.includes(n));
     if (left.length) S.called.push(shuffle(left)[0]);
@@ -296,6 +309,7 @@ function startPlayer(hostId) {
   const send = t => conn?.open && (conn.send({ t, pid: me.pid, name: me.name, game: me.game, card: me.card, marks: me.marks }), true);
 
   function onData(m) {
+    if (m.t === 'removed') { localStorage.removeItem('bingoPlayer'); return location.reload(); }
     if (m.t === 'state') {
       if (me.game && me.game !== m.game) { newCard(); $('result').textContent = 'New game, new card!'; }
       me.game = m.game;
