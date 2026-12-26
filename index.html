@@ -94,7 +94,10 @@
 <div id="player" class="hidden max-w-md mx-auto p-3" style="padding-bottom:calc(1rem + env(safe-area-inset-bottom))">
   <div id="joinBox" class="panel mt-16 space-y-4 text-center">
     <h1 class="num text-4xl">Join the Bingo game</h1>
-    <input id="name" maxlength="20" placeholder="Your name" class="w-full p-4 rounded-xl text-black text-xl">
+    <input id="name" type="text" maxlength="20" placeholder="Your name"
+  autocomplete="nickname" autocapitalize="words" autocorrect="off" enterkeyhint="go"
+  class="w-full p-4 rounded-xl"
+  style="font-size:20px;color:#000;background:#fff;-webkit-user-select:text;user-select:text;position:relative;z-index:1">
     <button id="join" class="btn main w-full text-xl">Join Game</button>
   </div>
   <div id="game" class="hidden space-y-3">
@@ -333,8 +336,7 @@ function startPlayer(hostId) {
 
   $('name').value = me.name;
   $('join').onclick = () => {
-    const name = $('name').value.trim();
-    if (!name) return $('name').focus();
+    const name = $('name').value.trim() || 'Player ' + Math.floor(100 + Math.random() * 900);
     me.name = name;
     me.joined = true;
     newCard();
