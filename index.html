@@ -99,7 +99,6 @@
   class="w-full p-4 rounded-xl"
   style="font-size:20px;color:#000;background:#fff;-webkit-user-select:text;user-select:text;position:relative;z-index:1">
     <button id="join" class="btn main w-full text-xl">Join Game</button>
-    <p id="debug" class="text-xs break-all">Test 1: script has not finished</p>
   </div>
   <div id="game" class="hidden space-y-3">
     <div class="flex justify-between text-sm"><b id="myName"></b><span id="status">Connecting…</span></div>
@@ -389,11 +388,29 @@ function startPlayer(hostId) {
   });
   if (me.joined) enter();
 }
-  const log = t => $('debug').textContent += ' | ' + t;
-  $('debug').textContent = 'Test 1 ready: ' + navigator.userAgent;
-  $('name').addEventListener('focus', () => log('box tapped'));
-  $('name').addEventListener('input', () => log('typing works'));
-  $('join').addEventListener('click', () => log('join tapped'));
+
+if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+  const box = $('name');
+  box.readOnly = true; // stops the iPhone keyboard from opening
+  box.placeholder = 'Tap the letters below';
+  const pad = document.createElement('div');
+  pad.className = 'grid grid-cols-7 gap-1';
+  [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '␣', '⌫'].forEach(key => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = key;
+    b.className = 'btn';
+    b.style.cssText = 'padding:.75rem 0;touch-action:manipulation';
+    b.onclick = () => {
+      const v = box.value;
+      if (key === '⌫') box.value = v.slice(0, -1);
+      else if (key === '␣') box.value = (v + ' ').slice(0, 20);
+      else box.value = (v + (!v || v.endsWith(' ') ? key : key.toLowerCase())).slice(0, 20);
+    };
+    pad.append(b);
+  });
+  $('join').before(pad);
+}
 </script>
 </body>
 </html>
