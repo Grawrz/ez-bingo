@@ -350,7 +350,9 @@ function startPlayer(hostId) {
 
   $('name').value = me.name;
   $('join').onclick = () => {
-    const name = $('name').value.trim() || 'Player ' + Math.floor(100 + Math.random() * 900);
+    const name = ($('name').value.trim() ||
+      (prompt('Type your name') || '').trim()).slice(0, 20);
+    if (!name) return;
     me.name = name;
     me.joined = true;
     newCard();
