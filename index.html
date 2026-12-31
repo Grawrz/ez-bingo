@@ -116,6 +116,29 @@
 // RELAY SERVERS: paste the list from your Metered dashboard between the brackets
 const ICE_SERVERS = [
 
+  {
+    urls: "stun:stun.relay.metered.ca:80",
+  },
+  {
+    urls: "turn:global.relay.metered.ca:80",
+    username: "d9e711cf5c5a59e264b319cc",
+    credential: "<PASSWORD>",
+  },
+  {
+    urls: "turn:global.relay.metered.ca:80?transport=tcp",
+    username: "d9e711cf5c5a59e264b319cc",
+    credential: "<PASSWORD>",
+  },
+  {
+    urls: "turn:global.relay.metered.ca:443",
+    username: "d9e711cf5c5a59e264b319cc",
+    credential: "<PASSWORD>",
+  },
+  {
+    urls: "turns:global.relay.metered.ca:443?transport=tcp",
+    username: "d9e711cf5c5a59e264b319cc",
+    credential: "<PASSWORD>",
+  },
 ];
 const PEER_OPTS = ICE_SERVERS.length ? { config: { iceServers: ICE_SERVERS } } : {};
 const $ = id => document.getElementById(id);
