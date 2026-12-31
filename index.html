@@ -55,6 +55,7 @@
       <button id="undo" class="btn">Undo Last Number</button>
       <button id="restart" class="btn">Restart Game</button>
       <button id="qrBtn" class="btn">Show/Hide QR Code</button>
+      <button id="watchBtn" class="btn">Watch Link</button>
     </div>
   </main>
   <aside class="panel">
@@ -137,15 +138,18 @@ const MODE_NAMES = { line: 'Classic Line', corners: 'Four Corners', blackout: 'B
 
 const joinId = new URLSearchParams(location.hash.slice(1)).get('join');
 window.addEventListener('hashchange', () => location.reload());
-joinId ? startPlayer(joinId) : startHost();
+const watchId = new URLSearchParams(location.hash.slice(1)).get('watch');
+joinId ? startPlayer(joinId) : startHost(watchId);
 
-function startHost() {
+function startHost(watchId) {
   $('host').classList.remove('hidden');
   const S = load('bingoHost') || { id: 'bingo-' + uid() + uid(), game: uid(), called: [], mode: 'line', target: 10, players: {}, base: '' };
   Object.values(S.players).forEach(p => p.online = false);
   const conns = {};
   let viewing = null, tick = 0;
-  const persist = () => save('bingoHost', S);
+  const persist = () => !watchId && save('bingoHost', S);
+  const watchers = new Set();
+  const view = () => ({ t: 'view', called: S.called, mode: S.mode, target: S.target });
   const state = () => ({ t: 'state', game: S.game, mode: S.mode, target: S.target, started: !!S.started });
   const broadcast = () => Object.values(conns).forEach(c => c.open && c.send(state()));
 
@@ -182,6 +186,7 @@ function startHost() {
     ).join('') || '<li class="opacity-70">Show the QR code so players can join.</li>';
     drawVerify();
     persist();
+    watchers.forEach(c => c.open && c.send(view()));
   }
 
   function drawMini() {
@@ -209,6 +214,7 @@ function startHost() {
   }
 
   function onData(conn, m) {
+    if (m?.t === 'watch') { watchers.add(conn); return conn.send(view()); }
     if (!m || (m.t !== 'join' && m.t !== 'bingo') || !/^[a-z0-9]+$/.test(m.pid)) return;
     if (!Array.isArray(m.card) || m.card.length !== 25 || !Array.isArray(m.marks)) return;
     const p = S.players[m.pid] ||= { claim: false };
@@ -224,6 +230,46 @@ function startHost() {
     }
     render();
   }
+
+  function watch() {
+    ['call', 'undo', 'restart', 'qrBtn', 'watchBtn'].forEach(id => $(id).classList.add('hidden'));
+    document.querySelector('#host aside').classList.add('hidden');
+    $('host').classList.remove('lg:grid-cols-[1fr_19rem]');
+    $('mode').disabled = $('target').disabled = true;
+    S.called = [];
+    S.players = {};
+    render();
+    const status = document.createElement('p');
+    status.className = 'text-center';
+    $('board').after(status);
+    let p, timer;
+    const retry = () => {
+      status.textContent = 'Reconnecting…';
+      clearTimeout(timer);
+      timer = setTimeout(connect, 3000);
+    };
+    function connect() {
+      clearTimeout(timer);
+      p?.destroy();
+      const me = p = new Peer();
+      timer = setTimeout(connect, 12000);
+      me.on('error', () => me === p && retry());
+      me.on('open', () => {
+        const c = me.connect(watchId, { reliable: true });
+        c.on('open', () => { clearTimeout(timer); status.textContent = '🟢 Live view'; c.send({ t: 'watch' }); });
+        c.on('data', m => {
+          if (m.t !== 'view') return;
+          Object.assign(S, { called: m.called, mode: m.mode, target: m.target });
+          render();
+        });
+        c.on('close', () => me === p && retry());
+      });
+    }
+    connect();
+  }
+  if (watchId) return watch();
+
+  $('watchBtn').onclick = () => prompt('Copy this view-only link:', location.href.split('#')[0] + '#watch=' + S.id);
 
   const peer = new Peer(S.id);
   peer.on('open', () => $('hostStatus').textContent = 'Ready for players');
