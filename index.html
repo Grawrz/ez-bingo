@@ -113,6 +113,11 @@
 </div>
 
 <script>
+// RELAY SERVERS: paste the list from your Metered dashboard between the brackets
+const ICE_SERVERS = [
+
+];
+const PEER_OPTS = ICE_SERVERS.length ? { config: { iceServers: ICE_SERVERS } } : {};
 const $ = id => document.getElementById(id);
 const COLS = 'BINGO';
 const letter = n => COLS[Math.floor((n - 1) / 15)];
@@ -251,7 +256,7 @@ function startHost(watchId) {
     function connect() {
       clearTimeout(timer);
       p?.destroy();
-      const me = p = new Peer();
+      const me = p = new Peer(PEER_OPTS);
       timer = setTimeout(connect, 12000);
       me.on('error', () => me === p && retry());
       me.on('open', () => {
@@ -271,7 +276,7 @@ function startHost(watchId) {
 
   $('watchBtn').onclick = () => prompt('Copy this view-only link:', location.href.split('#')[0] + '#watch=' + S.id);
 
-  const peer = new Peer(S.id);
+  const peer = new Peer(S.id, PEER_OPTS);
   peer.on('open', () => $('hostStatus').textContent = 'Ready for players');
   peer.on('connection', conn => {
     conn.on('data', m => onData(conn, m));
@@ -381,7 +386,7 @@ function startPlayer(hostId) {
     clearTimeout(timer);
     conn = null;
     peer?.destroy();
-    const p = peer = new Peer();
+    const p = peer = new Peer(PEER_OPTS);
     p.on('open', () => {
       if (p !== peer) return;
       const c = conn = p.connect(hostId, { reliable: true });
